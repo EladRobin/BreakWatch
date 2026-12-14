@@ -85,7 +85,7 @@ const dbApi = {
         return { set: data => setDoc(doc(firestore, name, id), data) };
       },
       onSnapshot(callback, onError) {
-        return if(name === "constraints" && !admin && uid){
+        if(name === "constraints" && !admin && uid){
           return onSnapshot(doc(firestore, name, uid), snapshot => callback({
             docs: snapshot.exists() ? [{ id: snapshot.id, data: () => snapshot.data() }] : []
           }), onError);
