@@ -53,11 +53,46 @@ td.l{text-align:start}
 <div class="seg" id="tabs" role="tablist"></div>
 <select id="mo" aria-label="חודש"></select>
 </div>
+<div id="auth" class="row"></div>
 <div id="v"></div>
 </main>
 <div class="toast" id="toast" hidden></div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyASMnHnV0t98cnC5vdPF1UBQ_BXNJwgly8",
+  authDomain: "breakwatch-12ee3.firebaseapp.com",
+  projectId: "breakwatch-12ee3",
+  storageBucket: "breakwatch-12ee3.firebasestorage.app",
+  messagingSenderId: "47146422596",
+  appId: "1:47146422596:web:573d7b8ede53379d064711",
+  measurementId: "G-92Y4FTQ1FS"
+};
+const ADMIN_EMAIL = "1005340030@ort.edu.gov.il";
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const firestore = getFirestore(firebaseApp);
+
+// Compatibility facade for the existing interface, backed by Firestore.
+const dbApi = {
+  collection(name) {
+    return {
+      doc(id) {
+        return { set: data => setDoc(doc(firestore, name, id), data) };
+      },
+      onSnapshot(callback, onError) {
+        return onSnapshot(collection(firestore, name), snapshot => callback({
+          docs: snapshot.docs.map(item => ({ id: item.id, data: () => item.data() }))
+        }), onError);
+      }
+    };
+  }
+};
+
 var days=['יום א’','יום ב’','יום ג’','יום ד’','יום ה’'];
 var D=[{"n":"ראשונה","t":"09:45–10:10","r":[["שער בזק","אבי סער|צבי ברקאי|רון שולויס|רונן שמיר|שרית חבני","hs"],["מגרש","עמית בן דוד|אביטל יהושע|תמי פלד חיון|רותם בומגיגר|אלעד שטרית","hs"],["קומה 1","סיגל יצחק|רונית אור זהבי|ענבל סירי|מירב זלינגר|חני יפה","hs"],["קומה 2","שקד דדון|רונית ביין יוסף|פני בכר|סיגל יצחק|יניב חלמר","hs"],["קומה 3","ירין משיח|יונתן אשל|דורין קיין|מיכל בריל|דאניה מוסטפא","hs"],["סדנאות","נוי נחום|מריאנה נצר|יניב חלמר|עמית שפייזר|אדוה סלמאן","hs"],["קפיטריה","הילה שלג|אורלי סוארי|בן טאובר|יהב לוי|נטע מסד","ms"],["מועדון תלמידים","יעל אפנגר|מירב הד|עדי קובה|חן אחבון|יעל אפנגר","ms"],["דשא + פינג פונג","אילן מועלם|אסף נבון|רונית בנבנישתי|לורי דינאי|אילן מועלם","ms"],["קומה 2","מאירה נבו|מירי זר|נורית מאור|שירן צדיק|מירי זר","ms"],["קומה 3","אורלי לוי חדד|רחל בר|שולי ניסים|ריקי חתוכה|אסא ציון","ms"],["קומה 4","ויואן אוסטרוב|יהב לוי|סתיו קאשי|ויואן אוסטרוב|מיכל מזרחי","ms"],["פטיו","מירי זר|יעל אפנגר|מירב משיח|מירי חמרה|עידו טלמור","ms"],["פטיו","ערן טוויטו|יולי זעירא|אריאל טנג'י|עדי לוינסון|נתי כהן","hs"]]},{"n":"שנייה","t":"11:40–12:00","r":[["מגרש","פני בכר|נתי כהן|מירב זלינגר|תומר יהב|תמי פלד חיון","hs"],["קומה 1","ילנה לזרב|ברק שלום|איריס יולזרי|שמרית כהן ברבי|טל ישראלוביץ","hs"],["קומה 2","עידן כהן|עמית בן דוד|נח כהן|אלעד לביא|עידן כהן","hs"],["קומה 3","נאור זעירא|ערן טוויטו|תומר יהב|טל ישראלוביץ|ילנה לזרב","hs"],["סדנאות","עינב שפירא|עינב שפירא|איל שפירא|דורין קיין|עדי לוינסון","hs"],["קפיטריה","עידו טלמור|מור בקל|דורית קרבצקי|עידו טלמור|דורית קרבצקי","ms"],["מועדון תלמידים","קארין כהן|סולי מנשה|שקד דאמרי|טל חוגה|איריס יצחקי","ms"],["דשא + פינג פונג","מליקאן וחידי|נטע מסד|אורלי סוארי|אסף נבון|יניב סמדרובסקי","ms"],["קומה 2","קורל הופמן|נור ריזקה|עוז חזן|מאירה נבו|נור ריזקה","ms"],["קומה 3","סער ורסמן|בר בסלי|מיכל מזרחי|עלמה מסיקה|סתיו קאשי","ms"],["קומה 4","מירי נצר|יולנדה מידן|רחל בר|מירי נצר|מליקאן וחידי","ms"],["פטיו","רחל בר|מיכל מזרחי|קורל מיארה|שיראל פז|מירי חמרה","ms"],["פטיו","אלעד לביא|הדס דניאל|עמית שפייזר|אורית גת|שקד דדון","hs"]]},{"n":"שלישית","t":"13:30–13:45","r":[["מגרש","אריאל טנג'י|נח כהן|רותם בומגיגר|אלעד שטרית|אביטל יהושע","hs"],["קומה 1","דורון זרצקי|דורון זרצקי|יונתן הופמן|יולי זעירא|דאניה מוסטפא","hs"],["קומה 2","יונתן הופמן|ברק שלום|שמרית כהן ברבי|חן לאון|יונתן אשל","hs"],["קומה 3","ענבל סירי|||איל שפירא|","hs"],["סדנאות","||||","hs"],["קפיטריה","יניב סמדרובסקי|שירי יוליה|קורל מיארה|בן טאובר|שירי יוליה","ms"],["מועדון תלמידים","טל חוגה|בר סתמקר|פז בכר|ליאת נקש|עומר שרעבי","ms"],["דשא + פינג פונג","מריאנה נצר|סיגל יצחק|כנרת נועה כהן|מרינה ספיבק|מרינה ספיבק","ms"],["קומה 2","יאן ליפמן|ליאת נקש|יאן ליפמן|שחר ברנט|נדיה אהרונוב","ms"],["קומה 3","מירב זלינגר|אסא ציון|אורלי לוי חדד|קורל מיארה|ראדיקה פרקש","ms"],["קומה 4","עומר שרעבי|עוז חזן|ליזה חדד|יולנדה מידן|","ms"],["פטיו","יהב לוי|נורית מאור|מירב משיח|בן טאובר|אורלי לוי חדד","ms"],["פטיו","||||","hs"]]}];
 var $=function(i){return document.getElementById(i)};
@@ -73,7 +108,7 @@ function datesOf(m){var y=+m.slice(0,4),mo=+m.slice(5)-1,o=[],d=new Date(y,mo,1)
 function mkey(off){var d=new Date();d=new Date(d.getFullYear(),d.getMonth()+off,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 var mlabel=function(m){return new Date(m+'-01T12:00:00').toLocaleDateString('he-IL',{month:'long',year:'numeric'})};
 
-var db=null,uid=null,admin=false,tab='mine',month=mkey(1);
+var db=dbApi,uid=null,admin=false,tab='mine',month=mkey(1);
 var all={},scheds={},edit={dates:{},note:''},myName='',preview=null,loaded='';
 try{myName=localStorage.getItem('dutyName')||''}catch(e){}
 
@@ -227,17 +262,37 @@ function render(){
 }
 render();
 
-(async function(){
- try{
-  var u=await claude.use('user');db=await claude.use('db');
-  if(u){uid=await u.id();admin=await u.isOwner()}
-  if(!db){render();return}
-  var snap=function(col,fn){db.collection(col).onSnapshot(function(s){fn(s);if(!(tab==='mine'&&document.activeElement&&document.activeElement.id==='nt'))render()},function(){})};
+function drawAuth(){
+ var el=$('auth'); if(!el)return;
+ if(admin){
+  el.innerHTML='<span class="hint">מחובר/ת כהנהלה: '+esc(auth.currentUser&&auth.currentUser.email||ADMIN_EMAIL)+'</span><button class="btn alt" id="logout">יציאה</button>';
+  $('logout').onclick=async function(){try{await signOut(auth);toast('התנתקת מחשבון ההנהלה')}catch(e){toast('ההתנתקות נכשלה')}};
+ }else{
+  el.innerHTML='<span class="hint">מצב מורה – ללא צורך בחשבון Google</span><button class="btn alt" id="adminLogin">כניסת הנהלה</button>';
+  $('adminLogin').onclick=async function(){
+   try{await signInWithPopup(auth,new GoogleAuthProvider())}
+   catch(e){toast('התחברות הנהלה נכשלה: '+(e.code||''))}
+  };
+ }
+}
+
+var listenersStarted=false;
+onAuthStateChanged(auth, async function(user){
+ if(!user){
+  try{await signInAnonymously(auth)}catch(e){toast('לא ניתן להתחבר למערכת. בדקו שהתחברות אנונימית מופעלת ב-Firebase.')}
+  return;
+ }
+ uid=user.uid;
+ admin=!!(user.email===ADMIN_EMAIL && user.emailVerified);
+ drawAuth();
+ if(!listenersStarted){
+  listenersStarted=true;
+  var snap=function(col,fn){db.collection(col).onSnapshot(function(s){fn(s);if(!(tab==='mine'&&document.activeElement&&document.activeElement.id==='nt'))render()},function(e){toast('שגיאה בטעינת הנתונים: '+(e.code||''))})};
   snap('constraints',function(s){all={};s.docs.forEach(function(d){all[d.id]=d.data()})});
   snap('schedules',function(s){scheds={};s.docs.forEach(function(d){scheds[d.id]=d.data()})});
-  render();
- }catch(e){render()}
-})();
+ }
+ render();
+});
 </script>
 </body>
 </html>
