@@ -85,6 +85,11 @@ const dbApi = {
         return { set: data => setDoc(doc(firestore, name, id), data) };
       },
       onSnapshot(callback, onError) {
+        return if(name === "constraints" && !admin && uid){
+          return onSnapshot(doc(firestore, name, uid), snapshot => callback({
+            docs: snapshot.exists() ? [{ id: snapshot.id, data: () => snapshot.data() }] : []
+          }), onError);
+        }
         return onSnapshot(collection(firestore, name), snapshot => callback({
           docs: snapshot.docs.map(item => ({ id: item.id, data: () => item.data() }))
         }), onError);
@@ -141,7 +146,7 @@ function loadEdit(){
 }
 function vMine(){
  var h=nameSel();
- if(!db||!uid)return h+'<p class="hint">כדי לשלוח אילוצים יש להיכנס עם חשבון Claude ולפתוח את העמוד דרך הקישור המשותף.</p>';
+ if(!db||!uid)return h+'<p class="hint">מתחבר למערכת…</p>';
  if(!myName)return h+'<p class="hint">בחרו את שמכם כדי לסמן אילוצים.</p>';
  loadEdit();
  var sent=all[uid]&&all[uid].months&&all[uid].months[month];
@@ -276,8 +281,10 @@ function drawAuth(){
  }
 }
 
-var listenersStarted=false;
+var activeUnsubs=[];
 onAuthStateChanged(auth, async function(user){
+ activeUnsubs.forEach(function(stop){try{stop()}catch(e){}});
+ activeUnsubs=[];
  if(!user){
   try{await signInAnonymously(auth)}catch(e){toast('לא ניתן להתחבר למערכת. בדקו שהתחברות אנונימית מופעלת ב-Firebase.')}
   return;
@@ -285,12 +292,10 @@ onAuthStateChanged(auth, async function(user){
  uid=user.uid;
  admin=!!(user.email===ADMIN_EMAIL && user.emailVerified);
  drawAuth();
- if(!listenersStarted){
-  listenersStarted=true;
-  var snap=function(col,fn){db.collection(col).onSnapshot(function(s){fn(s);if(!(tab==='mine'&&document.activeElement&&document.activeElement.id==='nt'))render()},function(e){toast('שגיאה בטעינת הנתונים: '+(e.code||''))})};
-  snap('constraints',function(s){all={};s.docs.forEach(function(d){all[d.id]=d.data()})});
-  snap('schedules',function(s){scheds={};s.docs.forEach(function(d){scheds[d.id]=d.data()})});
- }
+ var snap=function(col,fn){var stop=db.collection(col).onSnapshot(function(s){fn(s);if(!(tab==='mine'&&document.activeElement&&document.activeElement.id==='nt'))render()},function(e){toast('שגיאה בטעינת הנתונים: '+(e.code||''))});activeUnsubs.push(stop)};
+ all={};
+ snap('constraints',function(s){all={};s.docs.forEach(function(d){all[d.id]=d.data()})});
+ snap('schedules',function(s){scheds={};s.docs.forEach(function(d){scheds[d.id]=d.data()})});
  render();
 });
 </script>
