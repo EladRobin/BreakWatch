@@ -283,12 +283,19 @@ function vAdm(){
 }
 function bindAdm(){
  function refreshReservePool(){
-  var date=$('rvDate')&&$('rvDate').value,division=$('rvDivision')&&$('rvDivision').value,original=$('rvOriginal')&&$('rvOriginal').value,sel=$('rvReserve'),hint=$('rvPoolHint');
+  var date=$('rvDate')&&$('rvDate').value,division=$('rvDivision')&&$('rvDivision').value,original=$('rvOriginal')&&$('rvOriginal').value,sel=$('rvReserve'),hint=$('rvPoolHint'),origSel=$('rvOriginal');
   if(!sel)return;
+  if(origSel&&origSel.dataset.division!==division){
+   var previous=origSel.value,eligible=names.filter(function(n){return tdiv[n]&&tdiv[n][division]});
+   origSel.innerHTML='<option value="">בחירת מורה</option>'+eligible.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
+   origSel.dataset.division=division;
+   if(eligible.indexOf(previous)>-1)origSel.value=previous;
+   original=origSel.value;
+  }
   var prior=sel.value,candidates=reserveCandidates(date,division,original);
-  sel.innerHTML='<option value="">'+(date?'אין מורים פנויים מתאימים':'יש לבחור תאריך')+'</option>'+candidates.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
+  sel.innerHTML='<option value="">'+(date?(scheds[date.slice(0,7)]?'אין מורים פנויים מתאימים':'ממתינים לפרסום השיבוץ החודשי'):'יש לבחור תאריך')+'</option>'+candidates.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
   if(candidates.indexOf(prior)>-1)sel.value=prior;
-  if(hint)hint.textContent=date?(scheds[date.slice(0,7)]?'נמצאו '+candidates.length+' מורים פנויים לפי השיבוץ שפורסם ליום זה.':'לא ניתן להציג בנק רזרבות לפני פרסום השיבוץ החודשי.'):'הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.';
+  if(hint)hint.textContent=date?(scheds[date.slice(0,7)]?'נמצאו '+candidates.length+' מורים פנויים מאותה חטיבה, שלא שובצו כלל ביום זה.':'לא ניתן להציג בנק רזרבות לפני פרסום השיבוץ החודשי.'):'הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.';
  }
  ['rvDate','rvDivision','rvOriginal'].forEach(function(id){if($(id))$(id).onchange=refreshReservePool});
  refreshReservePool();
