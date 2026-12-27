@@ -253,6 +253,17 @@ function gen(){
  var adjusted=applyReserveAdjustments(slots);previewEvents=adjusted.events;
  return adjusted.slots;
 }
+function reserveCandidates(date,division,original){
+ if(!date||!division)return [];
+ var schedule=scheds[date.slice(0,7)],busy={};
+ if(schedule&&Array.isArray(schedule.slots)){
+  schedule.slots.forEach(function(x){if(x[0]===date&&x[3])busy[x[3]]=1});
+ }else{
+  var weekday=dow(date);
+  D.forEach(function(B){B.r.forEach(function(r){var n=r[1].split('|')[weekday];if(n)busy[n]=1})});
+ }
+ return names.filter(function(n){return n!==original&&!busy[n]&&tdiv[n]&&tdiv[n][division]});
+}
 function vAdm(){
  var done=[],miss=[];
  names.forEach(function(n){var ok=Object.keys(all).some(function(k){return all[k].name===n&&all[k].months&&all[k].months[month]});(ok?done:miss).push(n)});
@@ -260,7 +271,8 @@ function vAdm(){
  h+='<h2>הקפצת רזרבה לתורנות</h2><div class="card"><p class="hint">ההתחשבנות תיכנס אוטומטית לשיבוץ החודשי שטרם פורסם שנבחר למעלה: למורה המקורי תתווסף תורנות אם סומן שהוא אחראי, ולרזרבה תקוזז תורנות אחת.</p>';
  h+='<div class="row"><label>סוג שמירה <select id="rvType"><option value="break">שמירה בהפסקה</option><option value="exam">שמירה במבחן</option></select></label><label>תאריך <input id="rvDate" type="date" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"></label></div>';
  h+='<label>מיקום / פרטי התורנות</label><input id="rvDetails" type="text" placeholder="למשל: שער, קומה או מבחן מתמטיקה" style="width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)">';
- h+='<div class="row"><label>המורה המקורי <select id="rvOriginal"><option value="">בחירת מורה</option>'+names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label><label>המורה שהוקפץ כרזרבה <select id="rvReserve"><option value="">בחירת רזרבה</option>'+names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label></div>';
+ h+='<div class="row"><label>סוג חטיבה <select id="rvDivision"><option value="hs">תיכון – בניין 2</option><option value="ms">חט״ב – בניין 1</option></select></label><label>המורה המקורי <select id="rvOriginal"><option value="">בחירת מורה</option>'+names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label></div>';
+ h+='<label>בנק רזרבות יומי – מורים פנויים בלבד</label><select id="rvReserve" style="min-width:230px"><option value="">יש לבחור תאריך וחטיבה</option></select><p class="hint" id="rvPoolHint">הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.</p>';
  h+='<label><input id="rvResponsible" type="checkbox" checked> המורה המקורי אחראי להחלפה (תתווסף לו תורנות)</label><div class="row"><button class="btn" id="rvSave">רישום הקפצת רזרבה</button></div><p class="hint">יש לבחור בחודש שיבוץ שעדיין לא פורסם. אירוע שכבר הוחל עליו שיבוץ לא ייספר שוב.</p></div>';
  h+='<div class="row"><button class="btn" id="gen">הפקת שיבוץ לפי האילוצים + התחשבנות רזרבה</button></div>';
  var s=preview||slotsOf(month);
@@ -274,14 +286,25 @@ function vAdm(){
  return h;
 }
 function bindAdm(){
+ function refreshReservePool(){
+  var date=$('rvDate')&&$('rvDate').value,division=$('rvDivision')&&$('rvDivision').value,original=$('rvOriginal')&&$('rvOriginal').value,sel=$('rvReserve'),hint=$('rvPoolHint');
+  if(!sel)return;
+  var prior=sel.value,candidates=reserveCandidates(date,division,original);
+  sel.innerHTML='<option value="">'+(date?'אין מורים פנויים מתאימים':'יש לבחור תאריך')+'</option>'+candidates.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
+  if(candidates.indexOf(prior)>-1)sel.value=prior;
+  if(hint)hint.textContent=date?(scheds[date.slice(0,7)]?'נמצאו '+candidates.length+' מורים פנויים לפי השיבוץ שפורסם ליום זה.':'לא פורסם עדיין שיבוץ לחודש זה; מוצגים מורים שאינם מופיעים בלוח הבסיס ביום זה.'):'הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.';
+ }
+ ['rvDate','rvDivision','rvOriginal'].forEach(function(id){if($(id))$(id).onchange=refreshReservePool});
+ refreshReservePool();
  var saveReserve=$('rvSave');if(saveReserve)saveReserve.onclick=async function(){
-  var type=$('rvType').value,date=$('rvDate').value,details=$('rvDetails').value.trim(),original=$('rvOriginal').value,reserve=$('rvReserve').value,responsible=$('rvResponsible').checked;
+  var type=$('rvType').value,date=$('rvDate').value,details=$('rvDetails').value.trim(),division=$('rvDivision').value,original=$('rvOriginal').value,reserve=$('rvReserve').value,responsible=$('rvResponsible').checked;
   if(scheds[month]){toast('החודש כבר פורסם. בחרו חודש שטרם פורסם.');return}
   if(!date||!original||!reserve||original===reserve){toast('יש למלא תאריך, מורה מקורי ורזרבה שונה ממנו.');return}
   if(date.slice(0,7)!==month){toast('תאריך ההקפצה חייב להיות בחודש שנבחר למעלה.');return}
+  if(reserveCandidates(date,division,original).indexOf(reserve)<0){toast('המורה שנבחר אינו פנוי בבנק הרזרבות של אותו יום וחטיבה.');refreshReservePool();return}
   var id='rv_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
   saveReserve.disabled=true;
-  try{await db.collection('reserveEvents').doc(id).set({date:date,type:type,details:details,original:original,reserve:reserve,responsible:responsible,targetMonth:month,createdAt:Date.now(),appliedTo:null});toast('הקפצת הרזרבה נרשמה ותיכלל בשיבוץ החודשי.');}
+  try{await db.collection('reserveEvents').doc(id).set({date:date,type:type,details:details,division:division,original:original,reserve:reserve,responsible:responsible,targetMonth:month,createdAt:Date.now(),appliedTo:null});toast('הקפצת הרזרבה נרשמה ותיכלל בשיבוץ החודשי.');}
   catch(e){toast('שמירת ההקפצה נכשלה: '+(e.code||''));saveReserve.disabled=false}
  };
  var g=function(){preview=gen().map(function(x){return x});render()};
