@@ -114,7 +114,7 @@ function mkey(off){var d=new Date();d=new Date(d.getFullYear(),d.getMonth()+off,
 var mlabel=function(m){return new Date(m+'-01T12:00:00').toLocaleDateString('he-IL',{month:'long',year:'numeric'})};
 
 var db=dbApi,uid=null,admin=false,tab='mine',month=mkey(1);
-var all={},scheds={},edit={dates:{},note:''},myName='',preview=null,loaded='';
+var all={},scheds={},reserveEvents={},previewEvents=[],edit={dates:{},note:''},myName='',preview=null,loaded='';
 try{myName=localStorage.getItem('dutyName')||''}catch(e){}
 
 function toast(t){var e=$('toast');e.textContent=t;e.hidden=false;setTimeout(function(){e.hidden=true},2400)}
@@ -194,6 +194,8 @@ function vRes(){
  mine.forEach(function(x){h+='<div class="li"><span>'+lab(x.d)+' · הפסקה '+D[x.b].n+' <small>'+D[x.b].t+'</small></span><span>'+esc(plc(x.p,x.v))+(x.base!==myName?' <small class="ok">(במקום '+esc(x.base)+')</small>':'')+'</span></div>'});
  h+='</div>';
  if(rel.length){h+='<h2>שוחררתם בעקבות האילוצים</h2><div class="card">';rel.forEach(function(x){h+='<div class="li"><span>'+lab(x.d)+' · הפסקה '+D[x.b].n+'</span><span>'+esc(plc(x.p,x.v))+' <small>(מחליף/ה: '+esc(x.n||'—')+')</small></span></div>'});h+='</div>'}
+ var adj=Object.keys(reserveEvents).map(function(k){return reserveEvents[k]}).filter(function(x){return x.original===myName||x.reserve===myName});
+ if(adj.length){h+='<h2>הקפצות רזרבה והתחשבנות</h2><div class="card">';adj.forEach(function(x){var role=x.original===myName?'מורה מקורי':'מורה רזרבה';var effect=x.original===myName?(x.responsible?'תתווסף תורנות אחת':'ללא תוספת תורנות'):'תורנות אחת תקוזז';h+='<div class="li"><span>'+esc(x.date)+' · '+esc(x.type==='exam'?'שמירה במבחן':'שמירה בהפסקה')+'<br><small>'+esc(x.details||'')+' · '+role+'</small></span><span><b>'+effect+'</b><br><small>'+(x.appliedTo?'בוצע בשיבוץ '+esc(mlabel(x.appliedTo)):'ממתין לשיבוץ '+esc(mlabel(x.targetMonth)))+'</small></span></div>'});h+='</div>'}
  return h;
 }
 
@@ -218,7 +220,26 @@ function vBase(){
  return h+'</tbody></table></div>';
 }
 
-/* ---------- generator ---------- */
+/* ---------- reserve call-outs and generator ---------- */
+function applyReserveAdjustments(slots){
+ var pending=Object.keys(reserveEvents).map(function(k){return reserveEvents[k]}).filter(function(e){return e.targetMonth===month&&!e.appliedTo});
+ var cnt={};names.forEach(function(n){cnt[n]=0});slots.forEach(function(x){if(x.n)cnt[x.n]=(cnt[x.n]||0)+1});
+ var busy={};slots.forEach(function(x){var k=x.d+x.b;busy[k]=busy[k]||{};if(x.n)busy[k][x.n]=1});
+ pending.forEach(function(e){
+  if(e.responsible){
+   var candidates=slots.filter(function(x){return x.n&&x.n!==e.original&&x.n!==e.reserve&&!busy[x.d+x.b][e.original]&&(x.p==='פטיו'||tdiv[e.original]&&tdiv[e.original][x.v])});
+   candidates.sort(function(a,b){return (cnt[b.n]||0)-(cnt[a.n]||0)||a.d.localeCompare(b.d)});
+   if(candidates.length){var x=candidates[0],old=x.n;delete busy[x.d+x.b][old];x.n=e.original;busy[x.d+x.b][e.original]=1;cnt[old]--;cnt[e.original]=(cnt[e.original]||0)+1;e._penaltyApplied=true}
+  }
+  var credit=slots.filter(function(x){return x.n===e.reserve&&!busy[x.d+x.b][e.original]});
+  credit.sort(function(a,b){return a.d.localeCompare(b.d)||a.b-b.b});
+  if(credit.length){var y=credit[0],old=y.n;delete busy[y.d+y.b][old];cnt[old]--;
+   var replacement=names.filter(function(n){return n!==e.original&&n!==e.reserve&&!busy[y.d+y.b][n]&&!(all[Object.keys(all).find(function(k){return all[k].name===n})]&&false)&&(y.p==='פטיו'||tdiv[n]&&tdiv[n][y.v])}).sort(function(a,b){return (cnt[a]||0)-(cnt[b]||0)||a.localeCompare(b,'he')})[0];
+   if(replacement){y.n=replacement;busy[y.d+y.b][replacement]=1;cnt[replacement]=(cnt[replacement]||0)+1;e._creditApplied=true}else y.n='';
+  }
+ });
+ return {slots:slots,events:pending};
+}
 function gen(){
  var U={},cnt={},busy={},slots=[];
  Object.keys(all).forEach(function(k){var a=all[k],m=a.months&&a.months[month];if(m&&a.name)U[a.name]=m.dates||{}});
@@ -229,29 +250,47 @@ function gen(){
  slots.forEach(function(s){if(s.n)return;var k=s.d+s.b;
   var c=names.filter(function(n){return!busy[k][n]&&ok(n,s.d,s.b)&&(s.p==='פטיו'||tdiv[n][s.v])}).sort(function(a,b){return cnt[a]-cnt[b]||a.localeCompare(b,'he')});
   if(c.length){s.n=c[0];busy[k][c[0]]=1;cnt[c[0]]++}});
- return slots;
+ var adjusted=applyReserveAdjustments(slots);previewEvents=adjusted.events;
+ return adjusted.slots;
 }
 function vAdm(){
  var done=[],miss=[];
  names.forEach(function(n){var ok=Object.keys(all).some(function(k){return all[k].name===n&&all[k].months&&all[k].months[month]});(ok?done:miss).push(n)});
  var h='<h2>הגשת אילוצים – '+mlabel(month)+'</h2><div class="card"><b>'+done.length+' מתוך '+names.length+'</b> הגישו.'+(miss.length?'<br><small>טרם הגישו: '+miss.map(esc).join(', ')+'</small>':'')+'</div>';
- h+='<div class="row"><button class="btn" id="gen">הפקת שיבוץ לפי האילוצים</button></div>';
+ h+='<h2>הקפצת רזרבה לתורנות</h2><div class="card"><p class="hint">ההתחשבנות תיכנס אוטומטית לשיבוץ החודשי שטרם פורסם שנבחר למעלה: למורה המקורי תתווסף תורנות אם סומן שהוא אחראי, ולרזרבה תקוזז תורנות אחת.</p>';
+ h+='<div class="row"><label>סוג שמירה <select id="rvType"><option value="break">שמירה בהפסקה</option><option value="exam">שמירה במבחן</option></select></label><label>תאריך <input id="rvDate" type="date" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"></label></div>';
+ h+='<label>מיקום / פרטי התורנות</label><input id="rvDetails" type="text" placeholder="למשל: שער, קומה או מבחן מתמטיקה" style="width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)">';
+ h+='<div class="row"><label>המורה המקורי <select id="rvOriginal"><option value="">בחירת מורה</option>'+names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label><label>המורה שהוקפץ כרזרבה <select id="rvReserve"><option value="">בחירת רזרבה</option>'+names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label></div>';
+ h+='<label><input id="rvResponsible" type="checkbox" checked> המורה המקורי אחראי להחלפה (תתווסף לו תורנות)</label><div class="row"><button class="btn" id="rvSave">רישום הקפצת רזרבה</button></div><p class="hint">יש לבחור בחודש שיבוץ שעדיין לא פורסם. אירוע שכבר הוחל עליו שיבוץ לא ייספר שוב.</p></div>';
+ h+='<div class="row"><button class="btn" id="gen">הפקת שיבוץ לפי האילוצים + התחשבנות רזרבה</button></div>';
  var s=preview||slotsOf(month);
  if(!s)return h+'<p class="hint">עדיין אין שיבוץ לחודש זה.</p>';
  var ch=s.filter(function(x){return x.n!==x.base}),un=s.filter(function(x){return!x.n}),c={};
  s.forEach(function(x){if(x.n)c[x.n]=(c[x.n]||0)+1});
  h+='<h2>'+(preview?'תצוגה מקדימה':'שיבוץ מפורסם')+'</h2><div class="card">'+s.length+' תורנויות · '+ch.length+' שינויים מהלוח הקבוע · <span class="'+(un.length?'bad':'ok')+'">'+un.length+' ללא שיבוץ</span></div>';
- if(preview)h+='<div class="row"><button class="btn" id="pub">פרסום השיבוץ למורים</button><button class="btn alt" id="gen2">הפקה מחדש</button></div>';
+ if(preview){h+='<div class="row"><button class="btn" id="pub">פרסום השיבוץ למורים</button><button class="btn alt" id="gen2">הפקה מחדש</button></div>';if(previewEvents.length)h+='<div class="card"><b>התחשבנות שתיכלל בפרסום:</b>'+previewEvents.map(function(e){return '<div class="li"><span>'+esc(e.original)+' ← '+esc(e.reserve)+'</span><span><small>'+(e.responsible?'תוספת למורה המקורי':'ללא תוספת למורה המקורי')+' · קיזוז לרזרבה</small></span></div>'}).join('')+'</div>';}
  if(ch.length){h+='<h2>שינויים</h2><div class="card">';ch.forEach(function(x){h+='<div class="li"><span>'+lab(x.d)+' · '+D[x.b].n+' · '+esc(plc(x.p,x.v))+'</span><span class="'+(x.n?'':'bad')+'">'+esc(x.base)+' ← '+esc(x.n||'ללא שיבוץ')+'</span></div>'});h+='</div>'}
  h+='<h2>עומס לפי מורה</h2><div class="card">'+Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(n){return '<div class="li"><span>'+esc(n)+'</span><b>'+c[n]+'</b></div>'}).join('')+'</div>';
  return h;
 }
 function bindAdm(){
+ var saveReserve=$('rvSave');if(saveReserve)saveReserve.onclick=async function(){
+  var type=$('rvType').value,date=$('rvDate').value,details=$('rvDetails').value.trim(),original=$('rvOriginal').value,reserve=$('rvReserve').value,responsible=$('rvResponsible').checked;
+  if(scheds[month]){toast('החודש כבר פורסם. בחרו חודש שטרם פורסם.');return}
+  if(!date||!original||!reserve||original===reserve){toast('יש למלא תאריך, מורה מקורי ורזרבה שונה ממנו.');return}
+  if(date.slice(0,7)!==month){toast('תאריך ההקפצה חייב להיות בחודש שנבחר למעלה.');return}
+  var id='rv_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+  saveReserve.disabled=true;
+  try{await db.collection('reserveEvents').doc(id).set({date:date,type:type,details:details,original:original,reserve:reserve,responsible:responsible,targetMonth:month,createdAt:Date.now(),appliedTo:null});toast('הקפצת הרזרבה נרשמה ותיכלל בשיבוץ החודשי.');}
+  catch(e){toast('שמירת ההקפצה נכשלה: '+(e.code||''));saveReserve.disabled=false}
+ };
  var g=function(){preview=gen().map(function(x){return x});render()};
  if($('gen'))$('gen').onclick=g;if($('gen2'))$('gen2').onclick=g;
  if($('pub'))$('pub').onclick=async function(){
   this.disabled=true;
-  try{await db.collection('schedules').doc(month).set({month:month,slots:preview.map(function(x){return[x.d,x.b,x.p,x.n,x.base,x.v]}),ts:Date.now()});preview=null;toast('השיבוץ פורסם')}
+  try{await db.collection('schedules').doc(month).set({month:month,slots:preview.map(function(x){return[x.d,x.b,x.p,x.n,x.base,x.v]}),ts:Date.now()});
+  for(var i=0;i<previewEvents.length;i++){var e=previewEvents[i],id=Object.keys(reserveEvents).find(function(k){return reserveEvents[k]===e});if(id)await db.collection('reserveEvents').doc(id).set(Object.assign({},e,{appliedTo:month,penaltyApplied:!!e._penaltyApplied,creditApplied:!!e._creditApplied}));}
+  preview=null;previewEvents=[];toast('השיבוץ פורסם וההתחשבנות סומנה כבוצעה')}
   catch(e){toast('הפרסום נכשל');this.disabled=false}
  };
 }
@@ -296,6 +335,7 @@ onAuthStateChanged(auth, async function(user){
  all={};
  snap('constraints',function(s){all={};s.docs.forEach(function(d){all[d.id]=d.data()})});
  snap('schedules',function(s){scheds={};s.docs.forEach(function(d){scheds[d.id]=d.data()})});
+ snap('reserveEvents',function(s){reserveEvents={};s.docs.forEach(function(d){reserveEvents[d.id]=d.data()})});
  render();
 });
 </script>
