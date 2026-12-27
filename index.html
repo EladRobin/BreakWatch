@@ -256,12 +256,8 @@ function gen(){
 function reserveCandidates(date,division,original){
  if(!date||!division)return [];
  var schedule=scheds[date.slice(0,7)],busy={};
- if(schedule&&Array.isArray(schedule.slots)){
-  schedule.slots.forEach(function(x){if(x[0]===date&&x[3])busy[x[3]]=1});
- }else{
-  var weekday=dow(date);
-  D.forEach(function(B){B.r.forEach(function(r){var n=r[1].split('|')[weekday];if(n)busy[n]=1})});
- }
+ if(!schedule||!Array.isArray(schedule.slots))return [];
+ schedule.slots.forEach(function(x){if(x[0]===date&&x[3])busy[x[3]]=1});
  return names.filter(function(n){return n!==original&&!busy[n]&&tdiv[n]&&tdiv[n][division]});
 }
 function vAdm(){
@@ -292,7 +288,7 @@ function bindAdm(){
   var prior=sel.value,candidates=reserveCandidates(date,division,original);
   sel.innerHTML='<option value="">'+(date?'אין מורים פנויים מתאימים':'יש לבחור תאריך')+'</option>'+candidates.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
   if(candidates.indexOf(prior)>-1)sel.value=prior;
-  if(hint)hint.textContent=date?(scheds[date.slice(0,7)]?'נמצאו '+candidates.length+' מורים פנויים לפי השיבוץ שפורסם ליום זה.':'לא פורסם עדיין שיבוץ לחודש זה; מוצגים מורים שאינם מופיעים בלוח הבסיס ביום זה.'):'הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.';
+  if(hint)hint.textContent=date?(scheds[date.slice(0,7)]?'נמצאו '+candidates.length+' מורים פנויים לפי השיבוץ שפורסם ליום זה.':'לא ניתן להציג בנק רזרבות לפני פרסום השיבוץ החודשי.'):'הרשימה תתעדכן לפי השיבוץ החודשי בפועל, היום בשבוע וסוג החטיבה.';
  }
  ['rvDate','rvDivision','rvOriginal'].forEach(function(id){if($(id))$(id).onchange=refreshReservePool});
  refreshReservePool();
