@@ -241,12 +241,12 @@ function applyReserveAdjustments(slots){
  return {slots:slots,events:pending};
 }
 function gen(){
- var U={},cnt={},busy={},slots=[];
- Object.keys(all).forEach(function(k){var a=all[k],m=a.months&&a.months[month];if(m&&a.name)U[a.name]=m.dates||{}});
+ var U={},submitted={},cnt={},busy={},slots=[];
+ Object.keys(all).forEach(function(k){var a=all[k],m=a.months&&a.months[month];if(m&&a.name){U[a.name]=m.dates||{};submitted[a.name]=1}});
  var ok=function(n,d,b){return!(U[n]&&U[n][d]&&U[n][d].indexOf(b)>-1)};
  names.forEach(function(n){cnt[n]=0});
  datesOf(month).forEach(function(d){var w=dow(d);D.forEach(function(B,bi){B.r.forEach(function(r){var n=r[1].split('|')[w];if(n)slots.push({d:d,b:bi,p:r[0],v:r[2],base:n,n:''})})})});
- slots.forEach(function(s){var k=s.d+s.b;busy[k]=busy[k]||{};if(ok(s.base,s.d,s.b)&&!busy[k][s.base]){s.n=s.base;busy[k][s.base]=1;cnt[s.base]++}});
+ slots.forEach(function(s){var k=s.d+s.b;busy[k]=busy[k]||{};if(submitted[s.base]&&ok(s.base,s.d,s.b)&&!busy[k][s.base]){s.n=s.base;busy[k][s.base]=1;cnt[s.base]++}});
  slots.forEach(function(s){if(s.n)return;var k=s.d+s.b;
   var c=names.filter(function(n){return!busy[k][n]&&ok(n,s.d,s.b)&&(s.p==='פטיו'||tdiv[n][s.v])}).sort(function(a,b){return cnt[a]-cnt[b]||a.localeCompare(b,'he')});
   if(c.length){s.n=c[0];busy[k][c[0]]=1;cnt[c[0]]++}});
