@@ -234,8 +234,8 @@ function applyReserveAdjustments(slots){
   var credit=slots.filter(function(x){return x.n===e.reserve&&!busy[x.d+x.b][e.original]});
   credit.sort(function(a,b){return a.d.localeCompare(b.d)||a.b-b.b});
   if(credit.length){var y=credit[0],old=y.n;delete busy[y.d+y.b][old];cnt[old]--;
-   var replacement=names.filter(function(n){return n!==e.original&&n!==e.reserve&&!busy[y.d+y.b][n]&&!(all[Object.keys(all).find(function(k){return all[k].name===n})]&&false)&&(y.p==='פטיו'||tdiv[n]&&tdiv[n][y.v])}).sort(function(a,b){return (cnt[a]||0)-(cnt[b]||0)||a.localeCompare(b,'he')})[0];
-   if(replacement){y.n=replacement;busy[y.d+y.b][replacement]=1;cnt[replacement]=(cnt[replacement]||0)+1;e._creditApplied=true}else y.n='';
+   var replacement=names.filter(function(n){return n!==e.original&&n!==e.reserve&&!busy[y.d+y.b][n]&&(y.p==='פטיו'||tdiv[n]&&tdiv[n][y.v])}).sort(function(a,b){return (cnt[a]||0)-(cnt[b]||0)||a.localeCompare(b,'he')})[0];
+   if(replacement){delete busy[y.d+y.b][old];y.n=replacement;busy[y.d+y.b][replacement]=1;cnt[replacement]=(cnt[replacement]||0)+1;e._creditApplied=true}else{busy[y.d+y.b][old]=1;cnt[old]++;}
   }
  });
  return {slots:slots,events:pending};
